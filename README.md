@@ -1,70 +1,112 @@
-\# BazaarAI 🛒🤖
+# BazaarAI 🛒
 
+**A B2B2C marketplace prototype that connects small businesses with local customers.**
 
+Businesses upload customer data, see which customers are at risk of leaving (churn), and turn those insights into targeted local campaigns. Customers discover nearby shops, follow their interests and collect coupons.
 
-> \*\*"Transforming complex SME customer data into meaningful actions, and local consumers into instant opportunities."\*\*
+## ✨ Features
 
-> An enterprise-grade B2B2C ecosystem bridging AI-driven B2B customer churn analytics (XGBoost, Explainable AI) with hyper-local B2C rule-based target marketing and coupon optimization.
+**For businesses (B2B panel)**
+- Customer data upload with a KVKK (Turkish data protection law) consent step
+- Churn dashboard: monthly churn trend, risk factor breakdown, campaign triggers
+- Churn risk API that scores a customer and suggests a retention action
+- KVKK-style anonymization: names and e-mails are masked in API responses
+- Premium plan and checkout flow (UI demo, no real payments)
 
+**For customers (B2C app)**
+- Nearby shop discovery with category filters and interests
+- Coupon wallet and favorites
+- Assistant chat panel (UI demo)
 
+## 🛠 Tech Stack
 
-\---
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS, Framer Motion, Recharts |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy |
+| Database | PostgreSQL (Supabase); SQLite works for local development |
 
+```
+React (Vite)  ──REST──▶  FastAPI  ──SQLAlchemy──▶  PostgreSQL
+```
 
+## 🔌 API
 
-\## 📌 Problem vs. Solution (Transparent Navigation)
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Health check |
+| `GET` | `/products/` | List products |
+| `POST` | `/products/` | Create a product |
+| `POST` | `/api/ai/predict-churn` | Score a customer's churn risk and return a retention strategy |
 
+Interactive docs are available at `http://localhost:8000/docs` once the backend is running.
 
+Example request:
 
-| ⚠️ Blind Flight (The Problem) | 🎯 Transparent Navigation (BazaarAI Solution) |
+```bash
+curl -X POST http://localhost:8000/api/ai/predict-churn \
+  -H "Content-Type: application/json" \
+  -d '{"customer_id":"c1","name":"Ayse Yilmaz","email":"ayse@example.com","monthly_login":2,"support_tickets":5,"total_spend":100}'
+```
 
-| :--- | :--- |
+```json
+{
+  "customer_id": "c1",
+  "kvkk_compliant_identity": "A*** Özellik Maskelendi",
+  "churn_risk_probability": 90.0,
+  "ai_insights": { "status": "Yüksek Risk", "action": "Kritik Kayıp Riski! ..." }
+}
+```
 
-| \*\*Data Silos \& Churn:\*\* Customer data is left unanalyzed, causing undetected customer churn and frozen decision-making. | \*\*Predictive Intelligence:\*\* Real-time customer behavioral tracking and predictive machine learning models to forecast churn. |
+## 🚀 Getting Started
 
-| \*\*Black Box AI:\*\* Standard ML models don't tell "why" a customer is leaving, hindering proactive retention. | \*\*Explainable AI (XAI):\*\* Integrated SHAP framework to explain feature contributions with high mathematical transparency. |
+**Backend**
 
-| \*\*Invisible Local Businesses:\*\* Local SMEs remain digitally invisible while consumers miss nearby opportunities. | \*\*B2B2C Trigger Flywheel:\*\* Converts analytical B2B insights into immediate B2C targeted campaigns and dynamic local coupons. |
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env         # macOS/Linux: cp .env.example .env
+uvicorn app.main:app --reload
+```
 
+Set `DATABASE_URL` in `backend/.env` to your PostgreSQL connection string, or use `sqlite:///./bazaarai.db` for a quick local run. Tables are created automatically on startup.
 
+**Frontend**
 
-\---
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
+## 📁 Project Structure
 
+```
+bazaarai/
+├── backend/
+│   └── app/
+│       ├── main.py              # FastAPI app, CORS, churn endpoint
+│       ├── api/products.py      # Product routes
+│       ├── ai/churn_service.py  # Risk scoring, anonymization, strategy rules
+│       ├── db/                  # SQLAlchemy models and session
+│       └── core/config.py       # Environment settings
+└── frontend/
+    └── src/App.jsx              # B2B panel and B2C app screens
+```
 
-\## ⚙️ System Architecture \& Tech Stack
+## 📌 Project Status and Roadmap
 
+This is a working prototype. To be transparent about what is real today:
 
+- The **backend API and database layer** are fully working.
+- The **churn score** currently comes from a rule-based baseline (login frequency and support tickets), not a trained model.
+- The **frontend** runs on sample data and is not yet connected to the backend.
 
-BazaarAI utilizes a clean, decoupled multi-tier architecture optimized for high scalability, security, and responsive UX.
+Next steps:
 
-
-
-```text
-
-&#x20;                    ┌─────────────────────────────────────────┐
-
-&#x20;                    │          Frontend UI (React 18)         │
-
-&#x20;                    └────────────────────┬────────────────────┘
-
-&#x20;                                         │ (RESTful APIs)
-
-&#x20;                                         ▼
-
-&#x20;                    ┌─────────────────────────────────────────┐
-
-&#x20;                    │         Backend API (Python FastAPI)    │
-
-&#x20;                    └────────────────────┬────────────────────┘
-
-&#x20;                                         │ (ORM / Secure Pipeline)
-
-&#x20;                                         ▼
-
-&#x20;                    ┌─────────────────────────────────────────┐
-
-&#x20;                    │ PostgreSQL / Database Layer (Supabase)  │
-
-&#x20;                    └─────────────────────────────────────────┘
-
+- [ ] Train a gradient boosting churn model (XGBoost) on a public churn dataset and replace the rule-based baseline
+- [ ] Explain individual predictions with SHAP values in the dashboard
+- [ ] Connect the frontend to the API (products, churn scoring)
+- [ ] Add authentication and tests

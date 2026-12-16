@@ -393,7 +393,7 @@ export default function App() {
                 </div>
 
                 <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-                  <h3 className="font-bold text-slate-900 text-sm mb-4">XGBoost & SHAP Risk Faktörleri Analizi</h3>
+                  <h3 className="font-bold text-slate-900 text-sm mb-4">Risk Faktörleri Analizi</h3>
                   <div className="space-y-4">
                     {riskFactors.map((factor, index) => (
                       <div key={index} className="space-y-1.5">
