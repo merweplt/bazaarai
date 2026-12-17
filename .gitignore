@@ -41,3 +41,6 @@ __pycache__/
 Thumbs.db
 # Local SQLite database
 *.db
+
+# Training data (download instructions in backend/ml/README.md)
+backend/data/

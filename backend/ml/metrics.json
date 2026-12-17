@@ -1,0 +1,88 @@
+{
+  "dataset": {
+    "rows": 7043,
+    "churn_rate": 0.2654,
+    "test_size": 0.2,
+    "seed": 42
+  },
+  "logistic_regression": {
+    "roc_auc": 0.8415,
+    "pr_auc": 0.6325,
+    "precision": 0.5043,
+    "recall": 0.7834,
+    "f1": 0.6136,
+    "threshold": 0.5,
+    "confusion_matrix": {
+      "tn": 747,
+      "fp": 288,
+      "fn": 81,
+      "tp": 293
+    }
+  },
+  "xgboost": {
+    "roc_auc": 0.8476,
+    "pr_auc": 0.6622,
+    "precision": 0.519,
+    "recall": 0.8048,
+    "f1": 0.631,
+    "threshold": 0.5,
+    "confusion_matrix": {
+      "tn": 756,
+      "fp": 279,
+      "fn": 73,
+      "tp": 301
+    },
+    "cv_roc_auc": 0.85,
+    "best_params": {
+      "subsample": 0.85,
+      "reg_lambda": 10,
+      "n_estimators": 200,
+      "min_child_weight": 3,
+      "max_depth": 4,
+      "learning_rate": 0.02,
+      "colsample_bytree": 0.6
+    },
+    "top_features": [
+      {
+        "feature": "Contract_Month-to-month",
+        "importance": 0.2983
+      },
+      {
+        "feature": "OnlineBackup_No internet service",
+        "importance": 0.0956
+      },
+      {
+        "feature": "Contract_Two year",
+        "importance": 0.0692
+      },
+      {
+        "feature": "OnlineSecurity_No",
+        "importance": 0.0538
+      },
+      {
+        "feature": "InternetService_Fiber optic",
+        "importance": 0.0525
+      },
+      {
+        "feature": "TechSupport_No",
+        "importance": 0.0463
+      },
+      {
+        "feature": "DeviceProtection_No internet service",
+        "importance": 0.0355
+      },
+      {
+        "feature": "Contract_One year",
+        "importance": 0.0253
+      },
+      {
+        "feature": "tenure",
+        "importance": 0.0214
+      },
+      {
+        "feature": "PaymentMethod_Electronic check",
+        "importance": 0.0205
+      }
+    ]
+  }
+}
