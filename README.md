@@ -24,6 +24,7 @@ Businesses upload customer data, see which customers are at risk of leaving (chu
 |---|---|
 | Frontend | React 19, Vite, Tailwind CSS, Framer Motion, Recharts |
 | Backend | Python, FastAPI, Pydantic, SQLAlchemy |
+| Machine Learning | scikit-learn, XGBoost, pandas |
 | Database | PostgreSQL (Supabase); SQLite works for local development |
 
 ```
@@ -86,12 +87,17 @@ npm run dev
 ```
 bazaarai/
 ├── backend/
-│   └── app/
-│       ├── main.py              # FastAPI app, CORS, churn endpoint
-│       ├── api/products.py      # Product routes
-│       ├── ai/churn_service.py  # Risk scoring, anonymization, strategy rules
-│       ├── db/                  # SQLAlchemy models and session
-│       └── core/config.py       # Environment settings
+│   ├── app/
+│   │   ├── main.py              # FastAPI app, CORS, churn endpoint
+│   │   ├── api/products.py      # Product routes
+│   │   ├── ai/churn_service.py  # Risk scoring, anonymization, strategy rules
+│   │   ├── ai/models/           # Trained churn model (joblib)
+│   │   ├── db/                  # SQLAlchemy models and session
+│   │   └── core/config.py       # Environment settings
+│   └── ml/
+│       ├── train_churn.py       # Training and evaluation script
+│       ├── metrics.json         # Model results
+│       └── README.md            # Model report
 └── frontend/
     └── src/App.jsx              # B2B panel and B2C app screens
 ```
@@ -101,12 +107,14 @@ bazaarai/
 This is a working prototype. To be transparent about what is real today:
 
 - The **backend API and database layer** are fully working.
-- The **churn score** currently comes from a rule-based baseline (login frequency and support tickets), not a trained model.
+- An **XGBoost churn model** is trained and evaluated on the public IBM Telco Customer Churn dataset (ROC-AUC 0.848, recall 0.805 on a held-out test set). See the [model report](backend/ml/README.md).
+- The **churn endpoint** still uses a rule-based baseline; serving the trained model is the next step.
 - The **frontend** runs on sample data and is not yet connected to the backend.
 
 Next steps:
 
-- [ ] Train a gradient boosting churn model (XGBoost) on a public churn dataset and replace the rule-based baseline
+- [x] Train a gradient boosting churn model (XGBoost) on a public churn dataset
+- [ ] Serve the trained model from the churn endpoint
 - [ ] Explain individual predictions with SHAP values in the dashboard
 - [ ] Connect the frontend to the API (products, churn scoring)
 - [ ] Add authentication and tests
