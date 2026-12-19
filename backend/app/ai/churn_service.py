@@ -1,13 +1,30 @@
-import numpy as np
-# Not: Sanal ortamına henüz xgboost yüklemediysen terminalde 'pip install xgboost' yapabilirsin.
-# Şimdilik yapıyı kurmak ve API'ye bağlamak için mantığı hazırlıyoruz.
+from pathlib import Path
+
+import joblib
+import pandas as pd
+
+# Trained by ml/train_churn.py: preprocessing + XGBoost in one scikit-learn pipeline.
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "churn_xgb.joblib"
+MODEL_VERSION = "xgboost-telco-v1"
+
+
+class ModelNotLoadedError(RuntimeError):
+    """Raised when a prediction is requested but the trained model file is missing."""
+
 
 class ChurnPredictionService:
-    def __init__(self):
-        # Gerçek senaryoda burada eğitilmiş .json veya .bin XGBoost modelini yüklüyoruz:
-        # self.model = xgb.Booster()
-        # self.model.load_model("app/ai/models/xgboost_churn_v1.json")
-        pass
+    def __init__(self, model_path: Path = MODEL_PATH):
+        self.model_path = Path(model_path)
+        self.pipeline = None
+        self.features: list[str] = []
+        if self.model_path.exists():
+            bundle = joblib.load(self.model_path)
+            self.pipeline = bundle["pipeline"]
+            self.features = bundle["features"]
+
+    @property
+    def is_ready(self) -> bool:
+        return self.pipeline is not None
 
     def anonymize_data(self, customer_data: dict) -> dict:
         """
@@ -21,24 +38,17 @@ class ChurnPredictionService:
             masked_data["name"] = masked_data["name"][0] + "*** " + "Özellik Maskelendi"
         return masked_data
 
-    def predict_risk(self, features: list) -> float:
+    def predict_risk(self, features: dict) -> float:
         """
-        XGBoost modeline özellikleri besleyip terk (churn) olasılığı döndürür.
+        Eğitilmiş XGBoost modeline müşteri özelliklerini verip terk (churn) olasılığını döndürür.
+        `features` must use the training column names (see ChurnInput.model_features).
         """
-        # Şimdilik model yükleme simülasyonu için basit bir skor üretelim:
-        # Gerçek kod: return self.model.predict(xgb.DMatrix([features]))[0]
-        
-        # Örnek girdi analizi (Kullanım sıklığı düşüp şikayet arttıkça risk büyür)
-        usage_frequency = features[0]  # Aylık giriş sayısı
-        support_tickets = features[1]   # Destek talebi sayısı
-        
-        base_risk = 0.3
-        if usage_frequency < 5:
-            base_risk += 0.4
-        if support_tickets > 3:
-            base_risk += 0.2
-            
-        return min(float(base_risk), 1.0)
+        if not self.is_ready:
+            raise ModelNotLoadedError(
+                f"Churn model not found at {self.model_path}. Run `python ml/train_churn.py` first."
+            )
+        row = pd.DataFrame([features], columns=self.features)
+        return float(self.pipeline.predict_proba(row)[0, 1])
 
     def generate_strategy(self, risk_score: float) -> dict:
         """

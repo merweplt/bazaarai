@@ -47,14 +47,25 @@ Example request:
 ```bash
 curl -X POST http://localhost:8000/api/ai/predict-churn \
   -H "Content-Type: application/json" \
-  -d '{"customer_id":"c1","name":"Ayse Yilmaz","email":"ayse@example.com","monthly_login":2,"support_tickets":5,"total_spend":100}'
+  -d '{
+    "customer_id": "c1", "name": "Ayse Yilmaz", "email": "ayse@example.com",
+    "tenure": 2, "monthly_charges": 80.0, "total_charges": 160.0,
+    "contract": "Month-to-month", "paperless_billing": "Yes", "payment_method": "Electronic check",
+    "gender": "Female", "senior_citizen": "No", "partner": "No", "dependents": "No",
+    "phone_service": "Yes", "multiple_lines": "No", "internet_service": "Fiber optic",
+    "online_security": "No", "online_backup": "No", "device_protection": "No",
+    "tech_support": "No", "streaming_tv": "No", "streaming_movies": "No"
+  }'
 ```
+
+The fields match the features the model was trained on; allowed values are listed in [`app/ai/schemas.py`](backend/app/ai/schemas.py). Unknown values are rejected with `422`, and the endpoint returns `503` if the model file is missing.
 
 ```json
 {
   "customer_id": "c1",
   "kvkk_compliant_identity": "A*** Özellik Maskelendi",
-  "churn_risk_probability": 90.0,
+  "churn_risk_probability": 86.44,
+  "model_version": "xgboost-telco-v1",
   "ai_insights": { "status": "Yüksek Risk", "action": "Kritik Kayıp Riski! ..." }
 }
 ```
@@ -70,6 +81,13 @@ venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env         # macOS/Linux: cp .env.example .env
 uvicorn app.main:app --reload
+```
+
+Run the API tests (from `backend/`):
+
+```bash
+pip install -r requirements-dev.txt
+pytest
 ```
 
 Set `DATABASE_URL` in `backend/.env` to your PostgreSQL connection string, or use `sqlite:///./bazaarai.db` for a quick local run. Tables are created automatically on startup.
@@ -90,14 +108,16 @@ bazaarai/
 │   ├── app/
 │   │   ├── main.py              # FastAPI app, CORS, churn endpoint
 │   │   ├── api/products.py      # Product routes
-│   │   ├── ai/churn_service.py  # Risk scoring, anonymization, strategy rules
+│   │   ├── ai/churn_service.py  # Model loading, scoring, anonymization, strategy rules
+│   │   ├── ai/schemas.py        # Churn request schema
 │   │   ├── ai/models/           # Trained churn model (joblib)
 │   │   ├── db/                  # SQLAlchemy models and session
 │   │   └── core/config.py       # Environment settings
-│   └── ml/
-│       ├── train_churn.py       # Training and evaluation script
-│       ├── metrics.json         # Model results
-│       └── README.md            # Model report
+│   ├── ml/
+│   │   ├── train_churn.py       # Training and evaluation script
+│   │   ├── metrics.json         # Model results
+│   │   └── README.md            # Model report
+│   └── tests/                   # API tests (pytest)
 └── frontend/
     └── src/App.jsx              # B2B panel and B2C app screens
 ```
@@ -108,13 +128,13 @@ This is a working prototype. To be transparent about what is real today:
 
 - The **backend API and database layer** are fully working.
 - An **XGBoost churn model** is trained and evaluated on the public IBM Telco Customer Churn dataset (ROC-AUC 0.848, recall 0.805 on a held-out test set). See the [model report](backend/ml/README.md).
-- The **churn endpoint** still uses a rule-based baseline; serving the trained model is the next step.
+- The **churn endpoint** serves the trained XGBoost model, with request validation and API tests.
 - The **frontend** runs on sample data and is not yet connected to the backend.
 
 Next steps:
 
 - [x] Train a gradient boosting churn model (XGBoost) on a public churn dataset
-- [ ] Serve the trained model from the churn endpoint
+- [x] Serve the trained model from the churn endpoint
 - [ ] Explain individual predictions with SHAP values in the dashboard
 - [ ] Connect the frontend to the API (products, churn scoring)
-- [ ] Add authentication and tests
+- [ ] Add authentication and broaden test coverage

@@ -1,10 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 from app.db.session import engine
 from app.db.models import Base
 from app.api.products import router as products_router
-from app.ai.churn_service import ChurnPredictionService
+from app.ai.churn_service import MODEL_VERSION, ChurnPredictionService, ModelNotLoadedError
+from app.ai.schemas import ChurnInput
 
 # Uygulama ayağa kalkarken tabloları otomatik oluşturur (Supabase açılınca çalışacak)
 try:
@@ -26,15 +26,6 @@ app.add_middleware(
 # Yapay zekâ servisimizi başlatalım
 ai_service = ChurnPredictionService()
 
-# 📊 B2B Panelinden Gelecek Müşteri Veri Şeması
-class ChurnInput(BaseModel):
-    customer_id: str
-    name: str
-    email: str
-    monthly_login: int
-    support_tickets: int
-    total_spend: float
-
 # Ürün rotalarını ana uygulamaya dahil ediyoruz
 app.include_router(products_router)
 
@@ -44,23 +35,21 @@ def home():
 
 # 🤖 Yapay Zekâ Terk Risk (Churn) Analiz API Noktası
 @app.post("/api/ai/predict-churn")
-async def analyze_customer_churn(data: ChurnInput):
+def analyze_customer_churn(data: ChurnInput):
+    # 1. KVKK Anonimleştirme Motoru (kimlik bilgileri modele hiç gitmez)
+    safe_data = ai_service.anonymize_data(data.model_dump(include={"customer_id", "name", "email"}))
+
+    # 2. Eğitilmiş XGBoost modeliyle terk olasılığı
     try:
-        # 1. KVKK Anonimleştirme Motoru
-        safe_data = ai_service.anonymize_data(data.dict())
-        
-        # 2. XGBoost Matrisi için Özellikleri Hazırla
-        features = [data.monthly_login, data.support_tickets, data.total_spend]
-        
-        # 3. Model Skoru ve Kişiselleştirilmiş Aksiyon Stratejisi
-        risk_score = ai_service.predict_risk(features)
-        strategy = ai_service.generate_strategy(risk_score)
-        
-        return {
-            "customer_id": safe_data["customer_id"],
-            "kvkk_compliant_identity": safe_data["name"],
-            "churn_risk_probability": round(risk_score * 100, 2),  # Yüzdelik skor
-            "ai_insights": strategy
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        risk_score = ai_service.predict_risk(data.model_features())
+    except ModelNotLoadedError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+    # 3. Kişiselleştirilmiş Aksiyon Stratejisi
+    return {
+        "customer_id": safe_data["customer_id"],
+        "kvkk_compliant_identity": safe_data["name"],
+        "churn_risk_probability": round(risk_score * 100, 2),  # Yüzdelik skor
+        "model_version": MODEL_VERSION,
+        "ai_insights": ai_service.generate_strategy(risk_score),
+    }
