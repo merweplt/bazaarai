@@ -58,7 +58,7 @@ curl -X POST http://localhost:8000/api/ai/predict-churn \
   }'
 ```
 
-The fields match the features the model was trained on; allowed values are listed in [`app/ai/schemas.py`](backend/app/ai/schemas.py). Unknown values are rejected with `422`, and the endpoint returns `503` if the model file is missing.
+The fields match the features the model was trained on; allowed values are listed in [`app/ai/schemas.py`](backend/app/ai/schemas.py). `risk_factors` lists the five features that moved this customer's score the most (SHAP values from XGBoost's built-in TreeSHAP, in log-odds; positive raises the risk). Unknown values are rejected with `422`, and the endpoint returns `503` if the model file is missing.
 
 ```json
 {
@@ -66,6 +66,11 @@ The fields match the features the model was trained on; allowed values are liste
   "kvkk_compliant_identity": "A*** Özellik Maskelendi",
   "churn_risk_probability": 86.44,
   "model_version": "xgboost-telco-v1",
+  "risk_factors": [
+    { "feature": "contract", "value": "Month-to-month", "impact": 0.599, "effect": "increases_risk" },
+    { "feature": "tenure", "value": 2, "impact": 0.379, "effect": "increases_risk" },
+    { "feature": "internet_service", "value": "Fiber optic", "impact": 0.222, "effect": "increases_risk" }
+  ],
   "ai_insights": { "status": "Yüksek Risk", "action": "Kritik Kayıp Riski! ..." }
 }
 ```
@@ -128,13 +133,14 @@ This is a working prototype. To be transparent about what is real today:
 
 - The **backend API and database layer** are fully working.
 - An **XGBoost churn model** is trained and evaluated on the public IBM Telco Customer Churn dataset (ROC-AUC 0.848, recall 0.805 on a held-out test set). See the [model report](backend/ml/README.md).
-- The **churn endpoint** serves the trained XGBoost model, with request validation and API tests.
+- The **churn endpoint** serves the trained XGBoost model and explains each score with SHAP values, with request validation and API tests.
 - The **frontend** runs on sample data and is not yet connected to the backend.
 
 Next steps:
 
 - [x] Train a gradient boosting churn model (XGBoost) on a public churn dataset
 - [x] Serve the trained model from the churn endpoint
-- [ ] Explain individual predictions with SHAP values in the dashboard
+- [x] Explain individual predictions with SHAP values in the API
+- [ ] Show the risk factors in the dashboard
 - [ ] Connect the frontend to the API (products, churn scoring)
 - [ ] Add authentication and broaden test coverage

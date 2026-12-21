@@ -84,3 +84,33 @@ def test_missing_model_returns_503(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "ai_service", ChurnPredictionService(tmp_path / "missing.joblib"))
     r = client.post("/api/ai/predict-churn", json=NEW_FIBER_CUSTOMER)
     assert r.status_code == 503
+
+
+def test_risk_factors_explain_the_score():
+    body = client.post("/api/ai/predict-churn", json=NEW_FIBER_CUSTOMER).json()
+    factors = body["risk_factors"]
+    assert 1 <= len(factors) <= 5
+    # Sorted by size of impact, and every factor names a request field with its value.
+    impacts = [abs(f["impact"]) for f in factors]
+    assert impacts == sorted(impacts, reverse=True)
+    for f in factors:
+        assert NEW_FIBER_CUSTOMER[f["feature"]] == f["value"]
+    # Month-to-month contract is the model's strongest churn signal.
+    contract = next(f for f in factors if f["feature"] == "contract")
+    assert contract["effect"] == "increases_risk"
+
+
+def test_shap_values_add_up_to_the_prediction():
+    import math
+
+    import app.main as main
+
+    features = main.ChurnInput(**NEW_FIBER_CUSTOMER).model_features()
+    probability = main.ai_service.predict_risk(features)
+    all_factors = main.ai_service.explain_risk(features, top_n=len(features))
+    bias = math.log(probability / (1 - probability)) - sum(f["impact"] for f in all_factors)
+    # SHAP contributions plus the model's base value reconstruct the log-odds.
+    loyal = main.ChurnInput(**LOYAL_CUSTOMER).model_features()
+    loyal_p = main.ai_service.predict_risk(loyal)
+    loyal_sum = sum(f["impact"] for f in main.ai_service.explain_risk(loyal, top_n=len(loyal)))
+    assert math.isclose(math.log(loyal_p / (1 - loyal_p)) - loyal_sum, bias, abs_tol=0.02)

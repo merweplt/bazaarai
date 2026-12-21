@@ -40,8 +40,10 @@ def analyze_customer_churn(data: ChurnInput):
     safe_data = ai_service.anonymize_data(data.model_dump(include={"customer_id", "name", "email"}))
 
     # 2. Eğitilmiş XGBoost modeliyle terk olasılığı
+    features = data.model_features()
     try:
-        risk_score = ai_service.predict_risk(data.model_features())
+        risk_score = ai_service.predict_risk(features)
+        risk_factors = ai_service.explain_risk(features)
     except ModelNotLoadedError as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -51,5 +53,6 @@ def analyze_customer_churn(data: ChurnInput):
         "kvkk_compliant_identity": safe_data["name"],
         "churn_risk_probability": round(risk_score * 100, 2),  # Yüzdelik skor
         "model_version": MODEL_VERSION,
+        "risk_factors": risk_factors,  # SHAP: skoru en çok etkileyen faktörler
         "ai_insights": ai_service.generate_strategy(risk_score),
     }

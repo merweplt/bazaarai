@@ -2,6 +2,9 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import xgboost as xgb
+
+from app.ai.schemas import COLUMN_TO_FIELD
 
 # Trained by ml/train_churn.py: preprocessing + XGBoost in one scikit-learn pipeline.
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "churn_xgb.joblib"
@@ -47,8 +50,47 @@ class ChurnPredictionService:
             raise ModelNotLoadedError(
                 f"Churn model not found at {self.model_path}. Run `python ml/train_churn.py` first."
             )
-        row = pd.DataFrame([features], columns=self.features)
-        return float(self.pipeline.predict_proba(row)[0, 1])
+        return float(self.pipeline.predict_proba(self._row(features))[0, 1])
+
+    def explain_risk(self, features: dict, top_n: int = 5) -> list[dict]:
+        """
+        Bu müşterinin skorunu en çok etkileyen faktörler (SHAP değerleri).
+
+        Uses XGBoost's built-in TreeSHAP (pred_contribs), so no extra dependency is needed.
+        One-hot columns are summed back into the original feature, so each factor is one
+        API field. `impact` is in log-odds: positive raises churn risk, negative lowers it.
+        """
+        if not self.is_ready:
+            raise ModelNotLoadedError(f"Churn model not found at {self.model_path}.")
+        prep = self.pipeline.named_steps["prep"]
+        booster = self.pipeline.named_steps["model"].get_booster()
+        transformed = prep.transform(self._row(features))
+        contribs = booster.predict(xgb.DMatrix(transformed), pred_contribs=True)[0][:-1]  # last = bias
+
+        impact_by_column: dict[str, float] = {}
+        for name, value in zip(prep.get_feature_names_out(), contribs):
+            column = self._source_column(name.split("__", 1)[1])
+            impact_by_column[column] = impact_by_column.get(column, 0.0) + float(value)
+
+        ranked = sorted(impact_by_column.items(), key=lambda item: abs(item[1]), reverse=True)
+        return [
+            {
+                "feature": COLUMN_TO_FIELD[column],
+                "value": features[column],
+                "impact": round(impact, 3),
+                "effect": "increases_risk" if impact > 0 else "decreases_risk",
+            }
+            for column, impact in ranked[:top_n]
+        ]
+
+    def _row(self, features: dict) -> pd.DataFrame:
+        return pd.DataFrame([features], columns=self.features)
+
+    def _source_column(self, encoded_name: str) -> str:
+        """Map an encoded column such as 'Contract_Two year' back to 'Contract'."""
+        if encoded_name in self.features:
+            return encoded_name
+        return max((c for c in self.features if encoded_name.startswith(c + "_")), key=len)
 
     def generate_strategy(self, risk_score: float) -> dict:
         """
