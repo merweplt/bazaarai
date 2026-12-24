@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import RiskExplainer from './RiskExplainer';
 
 // --- MOCK DATA ---
 const demoChartData = [
@@ -9,13 +10,6 @@ const demoChartData = [
   { name: 'Şub', ChurnOrani: 21, AktifKampanya: 1 },
   { name: 'Mar', ChurnOrani: 35, AktifKampanya: 2 },
   { name: 'Nis', ChurnOrani: 18, AktifKampanya: 3 },
-];
-
-const riskFactors = [
-  { reason: "Haftalık Harcamada Düşüş", percentage: 42, color: "#EF4444" },
-  { reason: "Fiber İnternet Şikayetleri", percentage: 28, color: "#F59E0B" },
-  { reason: "Kısa Dönemli Sözleşme (Month-to-month)", percentage: 18, color: "#3B82F6" },
-  { reason: "Destek Bileti Sayısı (>3)", percentage: 12, color: "#10B981" }
 ];
 
 const staticShops = [
@@ -392,22 +386,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-                  <h3 className="font-bold text-slate-900 text-sm mb-4">Risk Faktörleri Analizi</h3>
-                  <div className="space-y-4">
-                    {riskFactors.map((factor, index) => (
-                      <div key={index} className="space-y-1.5">
-                        <div className="flex justify-between text-xs font-semibold text-slate-700">
-                          <span>{factor.reason}</span>
-                          <span>%{factor.percentage} etki</span>
-                        </div>
-                        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                          <div className="h-full rounded-full" style={{ width: `${factor.percentage}%`, backgroundColor: factor.color }}></div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <RiskExplainer />
               </div>
 
               {/* SAĞ PANEL */}

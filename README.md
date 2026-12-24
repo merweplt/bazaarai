@@ -105,6 +105,8 @@ npm install
 npm run dev
 ```
 
+The risk panel calls the API at `http://localhost:8000`; set `VITE_API_URL` to use another address.
+
 ## 📁 Project Structure
 
 ```
@@ -124,7 +126,10 @@ bazaarai/
 │   │   └── README.md            # Model report
 │   └── tests/                   # API tests (pytest)
 └── frontend/
-    └── src/App.jsx              # B2B panel and B2C app screens
+    └── src/
+        ├── App.jsx              # B2B panel and B2C app screens
+        ├── RiskExplainer.jsx    # Live churn score and risk factors
+        └── sampleCustomers.js   # Fictional customers for the demo
 ```
 
 ## 📌 Project Status and Roadmap
@@ -134,13 +139,13 @@ This is a working prototype. To be transparent about what is real today:
 - The **backend API and database layer** are fully working.
 - An **XGBoost churn model** is trained and evaluated on the public IBM Telco Customer Churn dataset (ROC-AUC 0.848, recall 0.805 on a held-out test set). See the [model report](backend/ml/README.md).
 - The **churn endpoint** serves the trained XGBoost model and explains each score with SHAP values, with request validation and API tests.
-- The **frontend** runs on sample data and is not yet connected to the backend.
+- The **frontend** shows live model predictions and risk factors for sample customers. The rest of the dashboard (totals, charts, CSV upload, campaigns) and the B2C app still run on sample data.
 
 Next steps:
 
 - [x] Train a gradient boosting churn model (XGBoost) on a public churn dataset
 - [x] Serve the trained model from the churn endpoint
 - [x] Explain individual predictions with SHAP values in the API
-- [ ] Show the risk factors in the dashboard
-- [ ] Connect the frontend to the API (products, churn scoring)
+- [x] Show the risk factors in the dashboard for sample customers
+- [ ] Connect the rest of the frontend to the API (products, scoring uploaded customers)
 - [ ] Add authentication and broaden test coverage
