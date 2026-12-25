@@ -46,7 +46,6 @@ export default function App() {
   const [userInterests, setUserInterests] = useState(['Gıda', 'Tasarım']);
   const [userFilter, setUserFilter] = useState('Tümü'); 
   const [myCoupons, setMyCoupons] = useState([]);
-  const [favorites, setFavorites] = useState([101]);
 
   // Chatbot State
   const [messages, setMessages] = useState([
@@ -156,10 +155,6 @@ export default function App() {
       }, 1800);
 
     }, 2000);
-  };
-
-  const toggleFavorite = (id) => {
-    setFavorites(prev => prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]);
   };
 
   const claimCoupon = (shopName, discount) => {
