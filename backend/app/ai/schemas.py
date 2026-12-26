@@ -14,7 +14,7 @@ InternetAddon = Literal["Yes", "No", "No internet service"]
 class ChurnInput(BaseModel):
     # Identity: only used for the KVKK-masked response, never sent to the model.
     customer_id: str
-    name: str
+    name: str = Field(min_length=1)
     email: str
 
     # Account and billing
@@ -50,6 +50,10 @@ class ChurnInput(BaseModel):
     def model_features(self) -> dict:
         """Return the features under the column names the trained pipeline expects."""
         return {column: getattr(self, field) for field, column in FIELD_TO_COLUMN.items()}
+
+
+class ChurnBatchInput(BaseModel):
+    customers: list[ChurnInput] = Field(min_length=1, max_length=1000)
 
 
 # API field name -> column name used when the model was trained.

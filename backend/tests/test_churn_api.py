@@ -114,3 +114,48 @@ def test_shap_values_add_up_to_the_prediction():
     loyal_p = main.ai_service.predict_risk(loyal)
     loyal_sum = sum(f["impact"] for f in main.ai_service.explain_risk(loyal, top_n=len(loyal)))
     assert math.isclose(math.log(loyal_p / (1 - loyal_p)) - loyal_sum, bias, abs_tol=0.02)
+
+
+def test_batch_matches_single_predictions():
+    customers = [LOYAL_CUSTOMER, NEW_FIBER_CUSTOMER]
+    r = client.post("/api/ai/predict-churn/batch", json={"customers": customers})
+    assert r.status_code == 200
+    body = r.json()
+    assert [c["customer_id"] for c in body["results"]] == ["C-002", "C-001"]
+    for customer, result in zip(customers, body["results"]):
+        single = client.post("/api/ai/predict-churn", json=customer).json()
+        assert result["churn_risk_probability"] == single["churn_risk_probability"]
+    assert body["summary"]["total_customers"] == 2
+    assert body["summary"]["risk_counts"] == {"high": 1, "medium": 0, "low": 1}
+
+
+def test_batch_masks_identity():
+    r = client.post("/api/ai/predict-churn/batch", json={"customers": [NEW_FIBER_CUSTOMER]})
+    assert "Yılmaz" not in r.text
+    assert "ayse@example.com" not in r.text
+
+
+def test_batch_error_points_to_the_bad_row():
+    bad = {**NEW_FIBER_CUSTOMER, "contract": "Weekly"}
+    r = client.post("/api/ai/predict-churn/batch", json={"customers": [LOYAL_CUSTOMER, bad]})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["body", "customers", 1, "contract"]
+
+
+def test_batch_size_limits():
+    for customers in ([], [LOYAL_CUSTOMER] * 1001):
+        r = client.post("/api/ai/predict-churn/batch", json={"customers": customers})
+        assert r.status_code == 422
+
+
+def test_batch_missing_model_returns_503(monkeypatch, tmp_path):
+    import app.main as main
+
+    monkeypatch.setattr(main, "ai_service", ChurnPredictionService(tmp_path / "missing.joblib"))
+    r = client.post("/api/ai/predict-churn/batch", json={"customers": [LOYAL_CUSTOMER]})
+    assert r.status_code == 503
+
+
+def test_empty_name_is_rejected():
+    r = client.post("/api/ai/predict-churn", json={**NEW_FIBER_CUSTOMER, "name": ""})
+    assert r.status_code == 422

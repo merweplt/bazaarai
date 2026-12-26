@@ -39,6 +39,7 @@ React (Vite)  ──REST──▶  FastAPI  ──SQLAlchemy──▶  PostgreSQ
 | `GET` | `/products/` | List products |
 | `POST` | `/products/` | Create a product |
 | `POST` | `/api/ai/predict-churn` | Score a customer's churn risk and return a retention strategy |
+| `POST` | `/api/ai/predict-churn/batch` | Score up to 1,000 customers in one request and return a risk summary |
 
 Interactive docs are available at `http://localhost:8000/docs` once the backend is running.
 
@@ -74,6 +75,8 @@ The fields match the features the model was trained on; allowed values are liste
   "ai_insights": { "status": "Yüksek Risk", "action": "Kritik Kayıp Riski! ..." }
 }
 ```
+
+The batch endpoint takes `{"customers": [...]}` with the same customer fields. It returns a masked score and `risk_level` (`high`, `medium`, `low`) per customer in request order, plus a `summary` with the average risk and the count per level. If any customer is invalid, the whole request is rejected with `422` and the error names the row and field.
 
 ## 🚀 Getting Started
 
@@ -147,5 +150,6 @@ Next steps:
 - [x] Serve the trained model from the churn endpoint
 - [x] Explain individual predictions with SHAP values in the API
 - [x] Show the risk factors in the dashboard for sample customers
+- [x] Score a list of customers in one request (batch endpoint)
 - [ ] Connect the rest of the frontend to the API (products, scoring uploaded customers)
 - [ ] Add authentication and broaden test coverage

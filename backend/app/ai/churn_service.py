@@ -46,11 +46,16 @@ class ChurnPredictionService:
         Eğitilmiş XGBoost modeline müşteri özelliklerini verip terk (churn) olasılığını döndürür.
         `features` must use the training column names (see ChurnInput.model_features).
         """
+        return self.predict_risks([features])[0]
+
+    def predict_risks(self, rows: list[dict]) -> list[float]:
+        """Score many customers with a single model call; the order of `rows` is kept."""
         if not self.is_ready:
             raise ModelNotLoadedError(
                 f"Churn model not found at {self.model_path}. Run `python ml/train_churn.py` first."
             )
-        return float(self.pipeline.predict_proba(self._row(features))[0, 1])
+        frame = pd.DataFrame(rows, columns=self.features)
+        return [float(p) for p in self.pipeline.predict_proba(frame)[:, 1]]
 
     def explain_risk(self, features: dict, top_n: int = 5) -> list[dict]:
         """
@@ -92,16 +97,25 @@ class ChurnPredictionService:
             return encoded_name
         return max((c for c in self.features if encoded_name.startswith(c + "_")), key=len)
 
+    @staticmethod
+    def risk_level(risk_score: float) -> str:
+        if risk_score >= 0.7:
+            return "high"
+        if risk_score >= 0.4:
+            return "medium"
+        return "low"
+
     def generate_strategy(self, risk_score: float) -> dict:
         """
         Risk skoruna göre yapay zekâ tabanlı kişiselleştirilmiş kampanya stratejisi üretir.
         """
-        if risk_score >= 0.7:
+        level = self.risk_level(risk_score)
+        if level == "high":
             return {
                 "status": "Yüksek Risk",
                 "action": "Kritik Kayıp Riski! Müşteriye özel %30 indirimli yıllık sadakat paketi tanımlayın ve müşteri temsilcisini yönlendirin."
             }
-        elif risk_score >= 0.4:
+        elif level == "medium":
             return {
                 "status": "Orta Risk",
                 "action": "Etkileşim Azalmış. Yeni özellikleri tanıtan kişiselleştirilmiş bir ürün turu e-postası tetikleyin."
